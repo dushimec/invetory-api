@@ -108,7 +108,7 @@ export async function movementReport(
         }
       : {}),
   };
-  const [data, totalItems, counts] = await prisma.$transaction([
+  const [movements, totalItems, counts] = await prisma.$transaction([
     prisma.inventoryMovement.findMany({
       where,
       include: {
@@ -129,6 +129,54 @@ export async function movementReport(
       _sum: { quantityDelta: true },
     }),
   ]);
+  const actorIds = [...new Set(movements.map((movement) => movement.actorId))];
+  const transferIds = [
+    ...new Set(
+      movements
+        .filter((movement) => movement.sourceType === 'TRANSFER')
+        .map((movement) => movement.sourceId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const [actors, transfers] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: actorIds } },
+      select: { id: true, fullName: true, email: true },
+    }),
+    prisma.stockTransfer.findMany({
+      where: { organizationId, id: { in: transferIds } },
+      include: {
+        sourceWarehouse: { select: { id: true, code: true, name: true } },
+        destinationWarehouse: { select: { id: true, code: true, name: true } },
+      },
+    }),
+  ]);
+  const actorMap = new Map(actors.map((actor) => [actor.id, actor]));
+  const transferMap = new Map(
+    transfers.map((transfer) => [transfer.id, transfer]),
+  );
+  const data = movements.map((movement) => {
+    const transfer =
+      movement.sourceType === 'TRANSFER' && movement.sourceId
+        ? transferMap.get(movement.sourceId)
+        : undefined;
+    return {
+      ...movement,
+      quantity: movement.quantityDelta.abs(),
+      sourceLocation:
+        transfer?.sourceWarehouse ??
+        (movement.quantityDelta.isNegative()
+          ? movement.warehouse
+          : null),
+      destinationLocation:
+        transfer?.destinationWarehouse ??
+        (movement.quantityDelta.isPositive()
+          ? movement.warehouse
+          : null),
+      referenceNumber: movement.sourceId ?? movement.id,
+      performedBy: actorMap.get(movement.actorId) ?? null,
+    };
+  });
   return {
     data,
     summary: counts.map((item) => ({

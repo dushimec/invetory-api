@@ -634,6 +634,7 @@ export async function postGoodsReceipt(
   actorId: string,
   receiptId: string,
   requestId?: string,
+  permissions: string[] = [],
 ) {
   return prisma.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
@@ -656,6 +657,14 @@ export async function postGoodsReceipt(
       );
     if (!receipt.items.length)
       throw new AppError('Receipt has no items', 400, 'EMPTY_DOCUMENT');
+    if (permissions.includes('products.cost.update')) {
+      for (const item of receipt.items) {
+        await tx.product.updateMany({
+          where: { id: item.productId, organizationId },
+          data: { purchaseCost: item.unitCost },
+        });
+      }
+    }
     let purchaseOrder = null;
     if (receipt.purchaseOrderId) {
       const purchaseOrderLock = await tx.$queryRaw<

@@ -6,13 +6,20 @@ export const warehousePaths = {
     get: {
       tags: ['Warehouses'],
       security: auth,
-      summary: 'List active organization warehouses and their active locations',
-      responses: { '200': { description: 'Warehouse list' } },
+      summary: 'List active warehouses available to the authenticated user',
+      description:
+        'Requires inventory.read. Admin receives all active warehouses in the organization. Manager receives only warehouses assigned to their membership.',
+      responses: {
+        '200': { description: 'Active warehouses and their active locations' },
+        '401': { $ref: '#/components/responses/Unauthorized' },
+        '403': { $ref: '#/components/responses/Forbidden' },
+      },
     },
     post: {
       tags: ['Warehouses'],
       security: auth,
-      summary: 'Create a warehouse and its default MAIN location',
+      summary: 'Create a warehouse and its default MAIN location (Admin only)',
+      description: 'Requires settings.manage. Managers cannot create warehouses.',
       requestBody: {
         required: true,
         content: {
@@ -33,6 +40,7 @@ export const warehousePaths = {
       responses: {
         '201': { description: 'Warehouse created with a MAIN location' },
         '400': { $ref: '#/components/responses/BadRequest' },
+        '403': { $ref: '#/components/responses/Forbidden' },
         '409': { $ref: '#/components/responses/Conflict' },
       },
     },
@@ -41,10 +49,13 @@ export const warehousePaths = {
     get: {
       tags: ['Warehouses'],
       security: auth,
-      summary: 'List stock balances for a warehouse in the active organization',
+      summary: 'List stock balances for an organization warehouse',
+      description:
+        'Requires inventory.read. Managers may request stock only for a warehouse assigned to them; Admin may access any organization warehouse.',
       parameters: [{ in: 'path', name: 'id', required: true, schema: uuid }],
       responses: {
         '200': { description: 'Warehouse stock by product and location' },
+        '403': { $ref: '#/components/responses/Forbidden' },
         '404': { $ref: '#/components/responses/NotFound' },
       },
     },

@@ -48,29 +48,8 @@ const permissionKeys = [
 ];
 
 export const defaultRolePermissions: Record<string, string[]> = {
-  'Organization Owner': permissionKeys,
-  'Organization Administrator': permissionKeys,
-  'Inventory Manager': [
-    'products.create',
-    'products.read',
-    'products.update',
-    'products.archive',
-    'inventory.read',
-    'inventory.receive',
-    'inventory.issue',
-    'inventory.adjust',
-    'inventory.transfer',
-    'inventory.count',
-    'returns.process',
-    'purchases.create',
-    'purchases.read',
-    'purchases.receive',
-    'suppliers.manage',
-    'suppliers.read',
-    'reports.view',
-    'reports.export',
-  ],
-  'Warehouse Manager': [
+  Admin: permissionKeys,
+  Manager: [
     'products.read',
     'inventory.read',
     'inventory.receive',
@@ -78,180 +57,41 @@ export const defaultRolePermissions: Record<string, string[]> = {
     'inventory.adjust',
     'inventory.transfer',
     'inventory.count',
-    'purchases.receive',
-    'returns.process',
-    'purchases.read',
-    'reports.view',
-  ],
-  Storekeeper: [
-    'products.read',
-    'inventory.read',
-    'inventory.receive',
-    'inventory.issue',
-    'inventory.count',
-    'purchases.receive',
-  ],
-  'Purchasing Officer': [
-    'products.read',
     'purchases.create',
     'purchases.read',
-    'suppliers.manage',
-    'inventory.read',
-    'reports.view',
-  ],
-  'Purchasing Manager': [
-    'products.read',
-    'purchases.create',
-    'purchases.read',
-    'purchases.approve',
-    'suppliers.manage',
-    'suppliers.read',
-    'inventory.read',
-    'reports.view',
-    'reports.export',
-  ],
-  Salesperson: [
-    'products.read',
-    'inventory.read',
-    'sales.create',
-    'sales.read',
-    'customers.manage',
-    'customers.read',
-    'sales.payments.record',
-    'reports.view',
-  ],
-  'Sales Manager': [
-    'products.read',
-    'inventory.read',
+    'purchases.receive',
     'sales.create',
     'sales.read',
     'sales.approve',
     'sales.price.override',
     'sales.discount.apply',
-    'sales.payments.record',
     'customers.manage',
     'customers.read',
+    'sales.payments.record',
+    'returns.process',
+    'suppliers.manage',
+    'suppliers.read',
     'reports.view',
     'reports.export',
-  ],
-  Accountant: [
-    'products.read',
-    'inventory.read',
-    'reports.view',
-    'reports.export',
-    'purchases.read',
-    'sales.read',
-    'suppliers.read',
-    'customers.read',
-  ],
-  Auditor: [
-    'products.read',
-    'inventory.read',
-    'reports.view',
-    'reports.export',
-    'audit_logs.read',
-    'purchases.read',
-    'sales.read',
-    'suppliers.read',
-    'customers.read',
-  ],
-  'Read-Only User': [
-    'products.read',
-    'inventory.read',
-    'reports.view',
-    'purchases.read',
-    'sales.read',
-    'suppliers.read',
-    'customers.read',
   ],
 };
 
 export const defaultRoleDuties: Record<string, string[]> = {
-  'Organization Owner': [
-    'Set organization direction and retain final accountability.',
-    'Oversee every operational sector and approve access assignments.',
-    'Manage organization settings, staff, roles, audit records, and business data.',
+  Admin: [
+    'Manage all branches, warehouses, users, roles, and system settings.',
+    'Operate products, purchasing, stock, sales, returns, and reports.',
+    'View and export consolidated business information.',
   ],
-  'Organization Administrator': [
-    'Coordinate day-to-day operations across all sectors.',
-    'Manage staff membership, roles, organization settings, and operational access.',
-    'Monitor approvals, reports, and audit activity.',
-  ],
-  'Inventory Manager': [
-    'Maintain the product catalog, units, categories, and tracking settings.',
-    'Oversee receipts, stock issues, adjustments, counts, and warehouse transfers.',
-    'Coordinate inventory returns and review stock and procurement reports.',
-  ],
-  'Warehouse Manager': [
-    'Supervise goods receiving, put-away, stock issues, and warehouse counts.',
-    'Coordinate inter-warehouse transfers and warehouse return handling.',
-    'Review warehouse stock and incoming purchase receipts.',
-  ],
-  Storekeeper: [
-    'Record approved goods receipts and stock issues at the warehouse.',
-    'Support stock counts and report discrepancies to the warehouse manager.',
-    'Keep product and location stock records accurate; cannot approve purchases.',
-  ],
-  'Purchasing Officer': [
-    'Prepare local and import purchase orders and maintain supplier records.',
-    'Track expected arrivals, foreign-currency details, and landed-cost inputs.',
-    'Coordinate with warehouse staff for receiving; cannot approve purchase orders.',
-  ],
-  'Purchasing Manager': [
-    'Lead supplier and import procurement planning.',
-    'Review and approve purchase orders while observing separation of duties.',
-    'Monitor shipment progress, procurement spend, and supplier performance.',
-  ],
-  Salesperson: [
-    'Create customer records and prepare customer sales orders.',
-    'Check product availability and follow order fulfillment with the warehouse.',
-    'Keep customers informed; cannot approve dispatches or manage stock.',
-  ],
-  'Sales Manager': [
-    'Supervise sales order preparation, confirmation, and dispatch approval.',
-    'Coordinate per-dispatch delivery tracking and proof of delivery.',
-    'Manage customer records and review sales and delivery performance.',
-  ],
-  Accountant: [
-    'Review sales, purchasing, inventory valuation, and operational reports.',
-    'Monitor supplier and customer records for finance operations.',
-    'Export reports where needed; does not execute stock or order approvals.',
-  ],
-  Auditor: [
-    'Review operational records, reports, and audit logs.',
-    'Identify and report control exceptions without changing business records.',
-  ],
-  'Read-Only User': [
-    'View catalog, stock, purchase, sales, supplier, customer, and reports.',
-    'Do not create, approve, or change operational records.',
+  Manager: [
+    'Operate inventory, purchasing, sales, returns, and reports.',
+    'Manage only the branch and warehouse assigned to this account.',
+    'Receive and issue stock and export reports for assigned locations.',
   ],
 };
 
 export const defaultRoleDescriptions: Record<string, string> = {
-  'Organization Owner':
-    'Owns the organization and has full access to all sectors, roles, settings, and records.',
-  'Organization Administrator':
-    'Administers organization users, roles, settings, and cross-sector operations.',
-  'Inventory Manager':
-    'Oversees catalog, stock movements, stock adjustments, transfers, returns, and inventory reporting.',
-  'Warehouse Manager':
-    'Runs warehouse receiving, stock issue, transfers, counts, and return processing.',
-  Storekeeper:
-    'Records goods receipts and stock issues/counts; cannot approve purchases or manage users.',
-  'Purchasing Officer':
-    'Creates and tracks local/import purchase orders and manages supplier records; cannot approve orders or receive goods.',
-  'Purchasing Manager':
-    'Leads procurement, reviews and approves purchase orders, and reports on suppliers and imports.',
-  Salesperson:
-    'Creates and follows customer sales orders and customer records; cannot approve or dispatch orders.',
-  'Sales Manager':
-    'Leads sales operations, approves and dispatches orders, manages customer records, and tracks deliveries.',
-  Accountant:
-    'Reads sales, purchasing, inventory, customer, supplier, and operational reports for financial oversight.',
-  Auditor:
-    'Read-only operational and reporting access with audit-log visibility.',
-  'Read-Only User':
-    'Read-only access to the catalog, inventory, sales, purchases, and reports.',
+  Admin: 'Full access to all branches, warehouses, settings, users, and business operations.',
+  Manager: 'Access limited to the branch and warehouse assigned to the manager.',
 };
 
 const digest = (token: string) =>
@@ -359,14 +199,14 @@ export async function register(input: {
         }),
       ),
     );
-    const ownerRole = roles.find((role) => role.name === 'Organization Owner');
-    if (!ownerRole)
-      throw new Error('Organization Owner role definition is missing');
+    const adminRole = roles.find((role) => role.name === 'Admin');
+    if (!adminRole)
+      throw new Error('Admin role definition is missing');
     await tx.organizationMembership.create({
       data: {
         organizationId: organization.id,
         userId: user.id,
-        roleId: ownerRole.id,
+        roleId: adminRole.id,
       },
     });
     const sessionId = randomUUID();

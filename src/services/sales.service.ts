@@ -176,7 +176,7 @@ export async function createSalesOrder(
     );
   }
   return prisma.$transaction(async (tx) => {
-    const [warehouse, customer, products, settings] = await Promise.all([
+    const [warehouse, customer, products, settings, balances] = await Promise.all([
       tx.warehouse.findFirst({
         where: { id: input.warehouseId, organizationId, isActive: true },
         select: { id: true },
@@ -203,6 +203,14 @@ export async function createSalesOrder(
           maxSalesDiscountPercent: true,
         },
       }),
+      tx.inventoryBalance.findMany({
+        where: {
+          organizationId,
+          warehouseId: input.warehouseId,
+          productId: { in: input.items.map(({ productId }) => productId) },
+        },
+        select: { productId: true, onHand: true, reserved: true },
+      }),
     ]);
     if (!warehouse || !settings || (input.customerId && !customer))
       throw new AppError(
@@ -219,6 +227,28 @@ export async function createSalesOrder(
     const productMap = new Map(
       products.map((product) => [product.id, product]),
     );
+    const availableByProduct = new Map<string, Prisma.Decimal>();
+    for (const balance of balances) {
+      const available = balance.onHand.sub(balance.reserved);
+      availableByProduct.set(
+        balance.productId,
+        (availableByProduct.get(balance.productId) ?? new Prisma.Decimal(0)).add(
+          available,
+        ),
+      );
+    }
+    for (const item of input.items) {
+      const quantityRequested = quantity(item.quantity);
+      const available =
+        availableByProduct.get(item.productId) ?? new Prisma.Decimal(0);
+      if (available.lt(quantityRequested)) {
+        throw new AppError(
+          `Insufficient available stock for product ${item.productId}`,
+          409,
+          'INSUFFICIENT_STOCK',
+        );
+      }
+    }
     const discountPercent = decimalAmount(
       input.discountPercent ?? '0',
       'Discount percentage',

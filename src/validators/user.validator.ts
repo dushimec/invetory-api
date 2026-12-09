@@ -9,6 +9,7 @@ export const userCreateSchema = z
     email,
     temporaryPassword: z.string().min(12).max(128),
     roleId: uuid,
+    warehouseIds: z.array(uuid).max(100).optional(),
   })
   .strict();
 
@@ -27,8 +28,9 @@ export const membershipUpdateSchema = z
   .object({
     status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
     roleId: uuid.optional(),
+    warehouseIds: z.array(uuid).max(100).optional(),
   })
   .strict()
-  .refine((value) => value.status !== undefined || value.roleId !== undefined, {
+  .refine((value) => value.status !== undefined || value.roleId !== undefined || value.warehouseIds !== undefined, {
     message: 'At least one membership field must be updated',
   });

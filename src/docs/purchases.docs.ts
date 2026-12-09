@@ -142,7 +142,7 @@ export const purchasePaths = {
       security: auth,
       summary: 'Create a draft goods receipt without changing inventory',
       description:
-        'Receipt unitCost overrides, if provided, are entered in the purchase-order currency. Posting converts the recorded unit cost and allocated import charges to the organization base currency.',
+        'If a line omits unitCost, the purchase-order line unit cost is used. A provided unitCost overrides that line cost and is recorded for the receipt. Values are in the purchase-order currency; posting converts the recorded unit cost and allocated import charges to the organization base currency.',
       parameters: id,
       requestBody: {
         required: true,

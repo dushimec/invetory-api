@@ -48,11 +48,11 @@ async function main() {
     where: { email: ownerEmail },
     create: {
       email: ownerEmail,
-      fullName: 'Sample Organization Owner',
+      fullName: 'Sample Admin',
       passwordHash,
     },
     update: {
-      fullName: 'Sample Organization Owner',
+      fullName: 'Sample Admin',
       passwordHash,
       isActive: true,
       mustChangePassword: false,
@@ -72,6 +72,7 @@ async function main() {
   );
   const roles = await Promise.all(
     Object.entries(defaultRolePermissions).map(async ([name, keys]) => {
+      const uniqueKeys = [...new Set(keys)];
       const role = await prisma.role.upsert({
         where: {
           organizationId_name: { organizationId: organization.id, name },
@@ -83,7 +84,7 @@ async function main() {
           duties: defaultRoleDuties[name] ?? [],
           isSystem: true,
           permissions: {
-            create: keys.map((key) => ({
+            create: uniqueKeys.map((key) => ({
               permissionId: permissionIds.get(key)!,
             })),
           },
@@ -97,12 +98,12 @@ async function main() {
         where: {
           roleId: role.id,
           permissionId: {
-            notIn: keys.map((key) => permissionIds.get(key)!),
+            notIn: uniqueKeys.map((key) => permissionIds.get(key)!),
           },
         },
       });
       await Promise.all(
-        keys.map((key) =>
+        uniqueKeys.map((key) =>
           prisma.rolePermission.upsert({
             where: {
               roleId_permissionId: {
@@ -118,9 +119,9 @@ async function main() {
       return role;
     }),
   );
-  const ownerRole = roles.find((role) => role.name === 'Organization Owner');
-  if (!ownerRole)
-    throw new Error('Organization Owner role definition is missing');
+  const adminRole = roles.find((role) => role.name === 'Admin');
+  if (!adminRole)
+    throw new Error('Admin role definition is missing');
   await prisma.organizationMembership.upsert({
     where: {
       organizationId_userId: {
@@ -131,9 +132,29 @@ async function main() {
     create: {
       organizationId: organization.id,
       userId: owner.id,
-      roleId: ownerRole.id,
+      roleId: adminRole.id,
     },
-    update: { roleId: ownerRole.id, status: 'ACTIVE' },
+    update: { roleId: adminRole.id, status: 'ACTIVE' },
+  });
+  const managerRole = roles.find((role) => role.name === 'Manager');
+  if (!managerRole)
+    throw new Error('Manager role definition is missing');
+  const membershipsToConsolidate = await prisma.organizationMembership.findMany({
+    where: {
+      organizationId: organization.id,
+      userId: { not: owner.id },
+    },
+    select: { id: true },
+  });
+  await prisma.organizationMembership.updateMany({
+    where: { id: { in: membershipsToConsolidate.map(({ id }) => id) } },
+    data: { roleId: managerRole.id },
+  });
+  await prisma.role.deleteMany({
+    where: {
+      organizationId: organization.id,
+      name: { notIn: ['Admin', 'Manager'] },
+    },
   });
 
   const units = await Promise.all(

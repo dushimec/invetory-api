@@ -38,6 +38,9 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
       include: {
         user: { select: { mustChangePassword: true } },
         role: { include: { permissions: { include: { permission: true } } } },
+        warehouseAssignments: {
+          include: { warehouse: { select: { id: true, name: true, code: true } } },
+        },
       },
     });
     const session = await prisma.userSession.findFirst({
@@ -61,6 +64,8 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
       permissions: membership.user.mustChangePassword
         ? []
         : membership.role.permissions.map((item) => item.permission.key),
+      roleName: membership.role.name,
+      warehouses: membership.warehouseAssignments.map(({ warehouse }) => warehouse),
     };
     next();
   } catch (error) {

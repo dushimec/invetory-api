@@ -26,12 +26,39 @@ export const create: RequestHandler = async (req, res) => {
   });
   if (!role)
     throw new AppError('Role not found in this organization', 404, 'INVALID_ROLE');
-  if (role.name === 'Organization Owner') {
+  if (!['Admin', 'Manager'].includes(role.name)) {
     throw new AppError(
-      'The organization owner role cannot be assigned to staff accounts',
+      'Only Admin and Manager roles can be assigned',
       403,
-      'OWNER_PROTECTED',
+      'INVALID_ROLE',
     );
+  }
+  if (role.name === 'Manager') {
+    if (!input.warehouseIds?.length) {
+      throw new AppError(
+        'A Manager must be assigned to at least one warehouse',
+        400,
+        'WAREHOUSE_ASSIGNMENT_REQUIRED',
+      );
+    }
+  }
+  const warehouseIds = [...new Set(input.warehouseIds ?? [])];
+  if (warehouseIds.length) {
+    const warehouses = await prisma.warehouse.findMany({
+      where: {
+        organizationId,
+        id: { in: warehouseIds },
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    if (warehouses.length !== warehouseIds.length) {
+      throw new AppError(
+        'One or more warehouses are invalid for this organization',
+        400,
+        'INVALID_REFERENCE',
+      );
+    }
   }
   const existingUser = await prisma.user.findUnique({
     where: { email: input.email.toLowerCase() },
@@ -62,6 +89,13 @@ export const create: RequestHandler = async (req, res) => {
         userId: user.id,
         roleId: role.id,
         status: 'ACTIVE',
+        ...(warehouseIds.length
+          ? {
+              warehouseAssignments: {
+                create: warehouseIds.map((warehouseId) => ({ warehouseId })),
+              },
+            }
+          : {}),
       },
       include: {
         user: {
@@ -134,6 +168,9 @@ export const list: RequestHandler = async (req, res) => {
           },
         },
         role: { select: { id: true, name: true, isSystem: true } },
+        warehouseAssignments: {
+          include: { warehouse: { select: { id: true, name: true, code: true } } },
+        },
       },
       orderBy: [{ user: { fullName: 'asc' } }],
       skip: (query.page - 1) * query.pageSize,
@@ -173,13 +210,14 @@ export const updateMembership: RequestHandler = async (req, res) => {
     });
     if (!existing)
       throw new AppError('Organization user not found', 404, 'NOT_FOUND');
-    if (existing.role.name === 'Organization Owner') {
+    if (existing.role.name === 'Admin') {
       throw new AppError(
-        'The organization owner membership cannot be modified here',
+        'The organization Admin membership cannot be modified here',
         403,
-        'OWNER_PROTECTED',
+        'ADMIN_PROTECTED',
       );
     }
+    let targetRoleName = existing.role.name;
     if (input.roleId) {
       const role = await tx.role.findFirst({
         where: {
@@ -194,13 +232,65 @@ export const updateMembership: RequestHandler = async (req, res) => {
           404,
           'INVALID_ROLE',
         );
-      if (role.name === 'Organization Owner') {
+      if (!['Admin', 'Manager'].includes(role.name)) {
         throw new AppError(
-          'Owner role cannot be assigned using this endpoint',
+          'Only Admin and Manager roles can be assigned',
           403,
-          'OWNER_PROTECTED',
+          'INVALID_ROLE',
         );
       }
+      targetRoleName = role.name;
+    }
+    if (targetRoleName === 'Admin' && input.roleId) {
+      await tx.warehouseAssignment.deleteMany({
+        where: { membershipId: existing.id },
+      });
+    }
+    if (
+      targetRoleName === 'Manager' &&
+      input.roleId &&
+      input.warehouseIds === undefined
+    ) {
+      const assignedCount = await tx.warehouseAssignment.count({
+        where: { membershipId: existing.id },
+      });
+      if (!assignedCount) {
+        throw new AppError(
+          'A Manager must be assigned to at least one warehouse',
+          400,
+          'WAREHOUSE_ASSIGNMENT_REQUIRED',
+        );
+      }
+    }
+    if (targetRoleName === 'Manager' && input.warehouseIds !== undefined) {
+      if (!input.warehouseIds.length) {
+        throw new AppError(
+          'A Manager must be assigned to at least one warehouse',
+          400,
+          'WAREHOUSE_ASSIGNMENT_REQUIRED',
+        );
+      }
+      const warehouseIds = [...new Set(input.warehouseIds)];
+      const warehouses = await tx.warehouse.findMany({
+        where: { organizationId, id: { in: warehouseIds }, isActive: true },
+        select: { id: true },
+      });
+      if (warehouses.length !== warehouseIds.length) {
+        throw new AppError(
+          'One or more warehouses are invalid for this organization',
+          400,
+          'INVALID_REFERENCE',
+        );
+      }
+      await tx.warehouseAssignment.deleteMany({
+        where: { membershipId: existing.id },
+      });
+      await tx.warehouseAssignment.createMany({
+        data: warehouseIds.map((warehouseId) => ({
+          membershipId: existing.id,
+          warehouseId,
+        })),
+      });
     }
     const membership = await tx.organizationMembership.update({
       where: { organizationId_userId: { organizationId, userId } },

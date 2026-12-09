@@ -5,6 +5,7 @@ import { requirePermission } from '../middlewares/permission.middleware.js';
 
 const router = Router();
 router.use(authenticate, requirePermission('reports.view'));
+router.get('/inventory-movements/export', controller.exportMovements);
 router.get('/inventory-valuation', controller.valuation);
 router.get('/inventory-movements', controller.movements);
 router.get('/low-stock', controller.lowStock);

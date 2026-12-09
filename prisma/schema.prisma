@@ -209,10 +209,23 @@ model OrganizationMembership {
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   role           Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  warehouseAssignments WarehouseAssignment[]
   createdAt      DateTime         @default(now())
 
   @@unique([organizationId, userId])
   @@index([userId, status])
+}
+
+model WarehouseAssignment {
+  id           String                 @id @default(uuid()) @db.Uuid
+  membershipId String                 @db.Uuid
+  warehouseId  String                 @db.Uuid
+  membership   OrganizationMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  warehouse    Warehouse              @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  createdAt    DateTime               @default(now())
+
+  @@unique([membershipId, warehouseId])
+  @@index([warehouseId])
 }
 
 model Role {
@@ -296,6 +309,7 @@ model Warehouse {
   adjustments    StockAdjustment[]
   stockCounts    StockCount[]
   returns        InventoryReturn[]
+  membershipAssignments WarehouseAssignment[]
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 

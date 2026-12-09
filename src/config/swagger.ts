@@ -91,6 +91,13 @@ export const openApiSpec = swaggerJsdoc({
           example: '12.500',
           description: 'Positive quantity string in the product base unit.',
         },
+        DecimalSignedQuantity: {
+          type: 'string',
+          pattern: '^-?\\d{1,16}(\\.\\d{1,3})?$',
+          example: '-2.000',
+          description:
+            'Signed net quantity in a movement aggregation, in the product base unit.',
+        },
         DecimalMoney: {
           type: 'string',
           pattern: '^\\d{1,16}(\\.\\d{1,4})?$',
@@ -148,8 +155,18 @@ export const openApiSpec = swaggerJsdoc({
             brand: { type: 'string', nullable: true },
             categoryId: { type: 'string', format: 'uuid', nullable: true },
             unitId: { type: 'string', format: 'uuid' },
-            purchaseCost: { $ref: '#/components/schemas/DecimalMoney' },
-            sellingPrice: { $ref: '#/components/schemas/DecimalMoney' },
+            purchaseCost: {
+              allOf: [{ $ref: '#/components/schemas/DecimalMoney' }],
+              default: '0',
+              description:
+                'Product purchase price per unit. Receipt costs are recorded separately so each receipt retains its actual cost.',
+            },
+            sellingPrice: {
+              allOf: [{ $ref: '#/components/schemas/DecimalMoney' }],
+              default: '0',
+              description:
+                'Default customer selling price per unit; used when a sales line omits unitPrice.',
+            },
             wholesalePrice: { $ref: '#/components/schemas/DecimalMoney' },
             reorderLevel: { type: 'string', example: '5.000' },
             minimumStock: { type: 'string', example: '0.000' },
@@ -172,8 +189,14 @@ export const openApiSpec = swaggerJsdoc({
             brand: { type: 'string', nullable: true },
             categoryId: { type: 'string', format: 'uuid', nullable: true },
             unitId: { type: 'string', format: 'uuid' },
-            purchaseCost: { $ref: '#/components/schemas/DecimalMoney' },
-            sellingPrice: { $ref: '#/components/schemas/DecimalMoney' },
+            purchaseCost: {
+              allOf: [{ $ref: '#/components/schemas/DecimalMoney' }],
+              description: 'Updated default purchase price per unit.',
+            },
+            sellingPrice: {
+              allOf: [{ $ref: '#/components/schemas/DecimalMoney' }],
+              description: 'Updated default customer selling price per unit.',
+            },
             wholesalePrice: { $ref: '#/components/schemas/DecimalMoney' },
             reorderLevel: { type: 'string', example: '5.000' },
             minimumStock: { type: 'string', example: '0.000' },
@@ -278,7 +301,7 @@ export const openApiSpec = swaggerJsdoc({
                   productId: { type: 'string', format: 'uuid' },
                   quantity: { $ref: '#/components/schemas/DecimalQuantity' },
                   unitPrice: {
-                    $ref: '#/components/schemas/DecimalMoney',
+                    allOf: [{ $ref: '#/components/schemas/DecimalMoney' }],
                     description: 'Optional; requires sales.price.override.',
                   },
                 },

@@ -18,10 +18,34 @@ import {
   salesDeliveryUpdateSchema,
   salesPaymentCreateSchema,
   salesOrderListSchema,
+  salesOrderCreateSchema,
 } from '../validators/purchase.validator.js';
+
+async function assertManagerSaleScope(
+  req: Parameters<RequestHandler>[0],
+  salesOrderId: string,
+) {
+  if (req.auth!.roleName !== 'Manager') return;
+  const order = await prisma.salesOrder.findFirst({
+    where: {
+      id: salesOrderId,
+      organizationId: req.auth!.organizationId,
+      warehouseId: { in: req.auth!.warehouses.map(({ id }) => id) },
+    },
+    select: { id: true },
+  });
+  if (!order) throw new AppError('Sales order not found', 404, 'NOT_FOUND');
+}
 
 export const list: RequestHandler = async (req, res) => {
   const query = salesOrderListSchema.parse(req.query);
+  if (req.auth!.roleName === 'Manager') {
+    const assigned = req.auth!.warehouses.map(({ id }) => id);
+    if (query.warehouseId && !assigned.includes(query.warehouseId)) {
+      throw new AppError('Warehouse is outside your assigned scope', 403, 'FORBIDDEN');
+    }
+    if (!query.warehouseId && assigned.length === 1) query.warehouseId = assigned[0];
+  }
   const result = await listSalesOrders(req.auth!.organizationId, query);
   res.json({
     success: true,
@@ -31,10 +55,23 @@ export const list: RequestHandler = async (req, res) => {
 };
 
 export const create: RequestHandler = async (req, res) => {
+  const input = salesOrderCreateSchema.parse(req.body);
+  if (
+    req.auth!.roleName === 'Manager' &&
+    !req.auth!.warehouses.some(
+      (warehouse) => warehouse.id === input.warehouseId,
+    )
+  ) {
+    throw new AppError(
+      'Warehouse is outside your assigned scope',
+      403,
+      'FORBIDDEN',
+    );
+  }
   const order = await createSalesOrder(
     req.auth!.organizationId,
     req.auth!.userId,
-    req.body,
+    input,
     req.auth!.permissions,
     req.requestId,
   );
@@ -42,6 +79,19 @@ export const create: RequestHandler = async (req, res) => {
 };
 
 export const getById: RequestHandler = async (req, res) => {
+  if (req.auth!.roleName === 'Manager') {
+    const order = await prisma.salesOrder.findFirst({
+      where: {
+        id: String(req.params.id),
+        organizationId: req.auth!.organizationId,
+        warehouseId: {
+          in: req.auth!.warehouses.map(({ id }) => id),
+        },
+      },
+      select: { id: true },
+    });
+    if (!order) throw new AppError('Sales order not found', 404, 'NOT_FOUND');
+  }
   success(
     res,
     'Sales order retrieved successfully',
@@ -50,6 +100,7 @@ export const getById: RequestHandler = async (req, res) => {
 };
 
 export const confirm: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const organizationId = req.auth!.organizationId;
   const settings = await prisma.organizationSettings.findUnique({
     where: { organizationId },
@@ -82,6 +133,7 @@ function idempotencyKey(req: Parameters<RequestHandler>[0]) {
 }
 
 export const reserve: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const order = await reserveSalesOrder(
     req.auth!.organizationId,
     req.auth!.userId,
@@ -93,6 +145,7 @@ export const reserve: RequestHandler = async (req, res) => {
 };
 
 export const dispatch: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const order = await dispatchSalesOrder(
     req.auth!.organizationId,
     req.auth!.userId,
@@ -105,6 +158,7 @@ export const dispatch: RequestHandler = async (req, res) => {
 };
 
 export const updateDelivery: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const input = salesDeliveryUpdateSchema.parse(req.body);
   const delivery = await updateSalesDelivery(
     req.auth!.organizationId,
@@ -118,6 +172,7 @@ export const updateDelivery: RequestHandler = async (req, res) => {
 };
 
 export const listDeliveries: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const order = await getSalesOrder(
     req.auth!.organizationId,
     String(req.params.id),
@@ -126,6 +181,7 @@ export const listDeliveries: RequestHandler = async (req, res) => {
 };
 
 export const listPayments: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   success(
     res,
     'Sales payment history retrieved successfully',
@@ -137,6 +193,7 @@ export const listPayments: RequestHandler = async (req, res) => {
 };
 
 export const recordPayment: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const input = salesPaymentCreateSchema.parse(req.body);
   const payment = await recordSalesPayment(
     req.auth!.organizationId,
@@ -150,6 +207,7 @@ export const recordPayment: RequestHandler = async (req, res) => {
 };
 
 export const cancel: RequestHandler = async (req, res) => {
+  await assertManagerSaleScope(req, String(req.params.id));
   const order = await cancelSalesOrder(
     req.auth!.organizationId,
     req.auth!.userId,

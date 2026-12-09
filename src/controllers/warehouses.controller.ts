@@ -13,8 +13,15 @@ export const warehouseCreateSchema = z
   .strict();
 
 export const warehouseList: RequestHandler = async (req, res) => {
+  const assignedIds =
+    req.auth!.roleName === 'Manager'
+      ? req.auth!.warehouses.map(({ id }) => id)
+      : null;
   const warehouses = await prisma.warehouse.findMany({
-    where: { organizationId: req.auth!.organizationId },
+    where: {
+      organizationId: req.auth!.organizationId,
+      ...(assignedIds ? { id: { in: assignedIds } } : {}),
+    },
     include: {
       locations: { where: { isActive: true }, orderBy: { code: 'asc' } },
     },
@@ -52,6 +59,18 @@ export const warehouseCreate: RequestHandler = async (req, res) => {
 };
 
 export const warehouseStock: RequestHandler = async (req, res) => {
+  if (
+    req.auth!.roleName === 'Manager' &&
+    !req.auth!.warehouses.some(
+      (warehouse) => warehouse.id === String(req.params.id),
+    )
+  ) {
+    throw new AppError(
+      'Warehouse is outside your assigned scope',
+      403,
+      'FORBIDDEN',
+    );
+  }
   const warehouse = await prisma.warehouse.findFirst({
     where: {
       id: String(req.params.id),

@@ -15,6 +15,8 @@ export const salesPaths = {
       tags: ['Sales'],
       security: auth,
       summary: 'List sales orders with status and warehouse filters',
+      description:
+        'A Manager may only filter by an assigned warehouse. With one assignment, the API applies it automatically; with multiple assignments, provide warehouseId to select the warehouse.',
       parameters: [
         {
           in: 'query',
@@ -56,7 +58,7 @@ export const salesPaths = {
       summary:
         'Create a draft order using configured tax and authorized prices/discounts',
       description:
-        'The order currency is the organization base currency. Tax and discount calculations are snapshotted. Price overrides and discounts require dedicated permissions.',
+        'Manager orders must use an assigned warehouse. The order currency is the organization base currency. Omitted line unitPrice values use each product sellingPrice; totals, configured tax, and authorized discounts are calculated and snapshotted. Creation validates available stock, and reservation checks stock again. Price overrides and discounts require dedicated permissions.',
       requestBody: {
         required: true,
         content: {
@@ -68,6 +70,8 @@ export const salesPaths = {
       responses: {
         '201': { description: 'Draft sales order created' },
         '400': { $ref: '#/components/responses/BadRequest' },
+        '403': { $ref: '#/components/responses/Forbidden' },
+        '409': { $ref: '#/components/responses/Conflict' },
       },
     },
   },

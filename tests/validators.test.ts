@@ -41,6 +41,28 @@ import { roleCreateSchema, roleUpdateSchema } from '../src/validators/role.valid
 import { userCreateSchema } from '../src/validators/user.validator.js';
 
 describe('request validation', () => {
+  it('accepts complete sale-order payloads and rejects invalid quantities', () => {
+    const valid = salesOrderCreateSchema.parse({
+      customerId: '77000000-0000-4000-8000-000000000001',
+      warehouseId: '77000000-0000-4000-8000-000000000002',
+      discountPercent: '5.0000',
+      items: [{
+        productId: '77000000-0000-4000-8000-000000000003',
+        quantity: '2.000',
+        unitPrice: '1500.0000',
+      }],
+    });
+    expect(valid.items[0].quantity).toBe('2.000');
+    expect(
+      salesOrderCreateSchema.safeParse({
+        warehouseId: '77000000-0000-4000-8000-000000000002',
+        items: [{
+          productId: '77000000-0000-4000-8000-000000000003',
+          quantity: '0',
+        }],
+      }).success,
+    ).toBe(false);
+  });
   it('requires a strong registration password and normalizes organization slugs', () => {
     const valid = registerSchema.parse({
       organizationName: 'Kigali Shop',

@@ -71,13 +71,133 @@ export const reportPaths = {
       tags: ['Reports'],
       security: auth,
       summary: 'Report inventory movements by period, warehouse, and product',
+      description:
+        'A Manager may only filter by an assigned warehouse. With one assignment, the API applies it automatically; with multiple assignments, provide warehouseId to select the warehouse. Each row includes product, absolute quantity, source and destination location where applicable, movement type, timestamp, reference, and performing user. Non-transfer movements show the relevant location on the source or destination side.',
       parameters: reportFilters,
       responses: {
         '200': {
           description:
-            'Paginated movements and per-type count/net-quantity aggregation',
+            'Paginated movement rows with product, quantity, sourceLocation, destinationLocation, type, createdAt, referenceNumber, and performedBy fields, plus per-type count/net-quantity summary',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean' },
+                  message: { type: 'string' },
+                  data: {
+                    type: 'object',
+                    properties: {
+                      data: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            product: {
+                              type: 'object',
+                              properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                sku: { type: 'string' },
+                                name: { type: 'string' },
+                              },
+                            },
+                            quantity: {
+                              $ref: '#/components/schemas/DecimalQuantity',
+                            },
+                            sourceLocation: {
+                              type: 'object',
+                              nullable: true,
+                              properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                code: { type: 'string' },
+                                name: { type: 'string' },
+                              },
+                            },
+                            destinationLocation: {
+                              type: 'object',
+                              nullable: true,
+                              properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                code: { type: 'string' },
+                                name: { type: 'string' },
+                              },
+                            },
+                            type: { type: 'string' },
+                            createdAt: { type: 'string', format: 'date-time' },
+                            referenceNumber: { type: 'string' },
+                            performedBy: {
+                              type: 'object',
+                              nullable: true,
+                              properties: {
+                                id: { type: 'string', format: 'uuid' },
+                                fullName: { type: 'string' },
+                                email: { type: 'string', format: 'email' },
+                              },
+                            },
+                          },
+                        },
+                      },
+                      summary: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            type: { type: 'string' },
+                            count: { type: 'integer', minimum: 0 },
+                            netQuantity: {
+                              $ref: '#/components/schemas/DecimalSignedQuantity',
+                            },
+                          },
+                        },
+                      },
+                      meta: { $ref: '#/components/schemas/PageMeta' },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
         '400': { $ref: '#/components/responses/BadRequest' },
+        '403': { $ref: '#/components/responses/Forbidden' },
+      },
+    },
+  },
+  '/reports/inventory-movements/export': {
+    get: {
+      tags: ['Reports'],
+      security: auth,
+      summary: 'Download the inventory movement report as CSV',
+      description:
+        'Requires reports.view and reports.export. A Manager may select only an assigned warehouse; with one assignment, the API applies it automatically. Include warehouseId when multiple warehouses are assigned. CSV is the only supported export format; up to 10,000 matching movements are included.',
+      parameters: [
+        {
+          in: 'query',
+          name: 'format',
+          description: 'CSV is the only currently supported format.',
+          schema: { type: 'string', enum: ['csv'], default: 'csv' },
+        },
+        ...reportFilters.filter(
+          (item) => !['page', 'pageSize'].includes(item.name),
+        ),
+      ],
+      responses: {
+        '200': {
+          description: 'CSV attachment with movement report rows',
+          headers: {
+            'Content-Disposition': {
+              schema: { type: 'string' },
+              description: 'Attachment filename: inventory-movement-report.csv',
+            },
+          },
+          content: {
+            'text/csv': {
+              schema: { type: 'string', format: 'binary' },
+            },
+          },
+        },
+        '400': { $ref: '#/components/responses/BadRequest' },
+        '403': { $ref: '#/components/responses/Forbidden' },
       },
     },
   },

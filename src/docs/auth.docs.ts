@@ -61,6 +61,8 @@ export const authPaths = {
     post: {
       tags: ['Authentication'],
       summary: 'Authenticate a user and create a refresh-token session',
+      description:
+        'New staff accounts may require a temporary-password change before organization features are available. The response includes mustChangePassword.',
       requestBody: {
         required: true,
         content: {
@@ -156,7 +158,15 @@ export const authPaths = {
       },
       responses: {
         '200': { description: 'Password changed and other sessions revoked' },
-        '401': { $ref: '#/components/responses/Unauthorized' },
+        '400': { $ref: '#/components/responses/BadRequest' },
+        '401': {
+          description: 'Current password is incorrect or the session is invalid',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Error' },
+            },
+          },
+        },
       },
     },
   },
@@ -165,9 +175,78 @@ export const authPaths = {
       tags: ['Authentication'],
       security: [{ bearerAuth: [] }],
       summary:
-        'Get the authenticated identity, active membership, and permissions',
+        'Get the authenticated user, organization, role, permissions, and assigned warehouses',
       responses: {
-        '200': { description: 'Current user and organization context' },
+        '200': {
+          description:
+            'Returns user, organization, role, assigned warehouses, the current permission keys, and mustChangePassword. Permissions are empty while a temporary password change is required.',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  success: { type: 'boolean', example: true },
+                  message: { type: 'string' },
+                  data: {
+                    type: 'object',
+                    required: [
+                      'user',
+                      'organization',
+                      'role',
+                      'warehouses',
+                      'permissions',
+                      'mustChangePassword',
+                    ],
+                    properties: {
+                      user: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string', format: 'uuid' },
+                          email: { type: 'string', format: 'email' },
+                          fullName: { type: 'string' },
+                          mustChangePassword: { type: 'boolean' },
+                        },
+                      },
+                      organization: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string', format: 'uuid' },
+                          name: { type: 'string' },
+                          slug: { type: 'string' },
+                        },
+                      },
+                      role: {
+                        type: 'object',
+                        properties: {
+                          id: { type: 'string', format: 'uuid' },
+                          name: { type: 'string', enum: ['Admin', 'Manager'] },
+                        },
+                      },
+                      warehouses: {
+                        type: 'array',
+                        description: 'Warehouses assigned to the Manager; Admin identities may have an empty list.',
+                        items: {
+                          type: 'object',
+                          required: ['id', 'name', 'code'],
+                          properties: {
+                            id: { type: 'string', format: 'uuid' },
+                            name: { type: 'string' },
+                            code: { type: 'string' },
+                          },
+                        },
+                      },
+                      permissions: {
+                        type: 'array',
+                        items: { type: 'string' },
+                      },
+                      mustChangePassword: { type: 'boolean' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         '401': { $ref: '#/components/responses/Unauthorized' },
       },
     },

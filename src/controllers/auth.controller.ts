@@ -67,6 +67,7 @@ export const me: RequestHandler = async (req, res) => {
     user: membership.user,
     organization: membership.organization,
     role: membership.role,
+    warehouses: req.auth!.warehouses,
     permissions: req.auth!.permissions,
     mustChangePassword: req.auth!.mustChangePassword,
   });

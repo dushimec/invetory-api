@@ -16,6 +16,8 @@ declare global {
         sessionId: string;
         permissions: string[];
         mustChangePassword: boolean;
+        roleName: string;
+        warehouses: Array<{ id: string; name: string; code: string }>;
       };
     }
   }

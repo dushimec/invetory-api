@@ -7,7 +7,7 @@ export const adminPaths = {
       security: auth,
       summary: 'List available operational roles and their permissions',
       description:
-        'Returns organization and shared system roles with explicit duties and permissions. Requires roles.manage.',
+        'Returns the two supported roles, Admin and Manager, with explicit duties and permissions. Requires roles.manage.',
       responses: {
         '200': { description: 'Operational roles and permission sets' },
         '401': { $ref: '#/components/responses/Unauthorized' },
@@ -17,9 +17,9 @@ export const adminPaths = {
     post: {
       tags: ['Users'],
       security: auth,
-      summary: 'Create a custom operational role',
+      summary: 'Create a custom operational role (disabled)',
       description:
-        'Provide the role duties and select permissions from the available permission catalog. Built-in roles remain protected.',
+        'Custom roles are disabled. Only Admin and Manager roles are available; valid requests return CUSTOM_ROLES_DISABLED.',
       requestBody: {
         required: true,
         content: {
@@ -48,10 +48,24 @@ export const adminPaths = {
         },
       },
       responses: {
-        '201': { description: 'Custom role created' },
         '400': { $ref: '#/components/responses/BadRequest' },
-        '403': { $ref: '#/components/responses/Forbidden' },
-        '409': { $ref: '#/components/responses/Conflict' },
+        '403': {
+          description: 'Custom roles are disabled',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/Error' },
+              examples: {
+                customRolesDisabled: {
+                  value: {
+                    success: false,
+                    message: 'Custom roles are disabled; only Admin and Manager roles are available',
+                    code: 'CUSTOM_ROLES_DISABLED',
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     },
   },
@@ -59,7 +73,9 @@ export const adminPaths = {
     patch: {
       tags: ['Users'],
       security: auth,
-      summary: 'Update a custom role and its permissions',
+      summary: 'Update a custom role (disabled)',
+      description:
+        'Role updates are disabled. Built-in Admin and Manager roles are protected and return SYSTEM_ROLE_PROTECTED.',
       parameters: [
         {
           in: 'path',
@@ -96,15 +112,16 @@ export const adminPaths = {
         },
       },
       responses: {
-        '200': { description: 'Custom role updated' },
+        '400': { $ref: '#/components/responses/BadRequest' },
         '403': { $ref: '#/components/responses/Forbidden' },
-        '404': { $ref: '#/components/responses/NotFound' },
       },
     },
     delete: {
       tags: ['Users'],
       security: auth,
-      summary: 'Delete an unassigned custom role',
+      summary: 'Delete a custom role (disabled)',
+      description:
+        'Role deletion is disabled. Built-in Admin and Manager roles are protected and return SYSTEM_ROLE_PROTECTED.',
       parameters: [
         {
           in: 'path',
@@ -114,10 +131,7 @@ export const adminPaths = {
         },
       ],
       responses: {
-        '200': { description: 'Custom role deleted' },
         '403': { $ref: '#/components/responses/Forbidden' },
-        '404': { $ref: '#/components/responses/NotFound' },
-        '409': { $ref: '#/components/responses/Conflict' },
       },
     },
   },
@@ -160,6 +174,7 @@ export const adminPaths = {
       security: auth,
       summary:
         'List organization memberships; never returns password or token fields',
+      description: 'Requires users.manage. Results are scoped to the authenticated organization.',
       parameters: [
         {
           in: 'query',
@@ -192,7 +207,7 @@ export const adminPaths = {
       security: auth,
       summary: 'Create a staff account and assign an operational role',
       description:
-        'The administrator supplies a temporary password. The new user must change it before accessing organization features.',
+        'Requires users.manage. Only Admin and Manager roles may be assigned. The administrator supplies a temporary password, which the new user must change before accessing organization features. Managers must be assigned at least one active warehouse; Admin accounts do not require warehouse assignments.',
       requestBody: {
         required: true,
         content: {
@@ -211,6 +226,13 @@ export const adminPaths = {
                   writeOnly: true,
                 },
                 roleId: { type: 'string', format: 'uuid' },
+                warehouseIds: {
+                  type: 'array',
+                  maxItems: 100,
+                  items: { type: 'string', format: 'uuid' },
+                  description:
+                    'Required with at least one active warehouse when roleId identifies a Manager. Optional for Admin.',
+                },
               },
             },
           },
@@ -230,7 +252,7 @@ export const adminPaths = {
       security: auth,
       summary: 'Update a user membership status or assign an organization role',
       description:
-        'The path id is the user UUID. Owner memberships and owner-role assignment are protected.',
+        'Requires users.manage. The path id is the user UUID. Admin memberships are protected. Only Admin and Manager roles are supported. Manager assignments must include at least one active warehouse; assigning Admin clears warehouse assignments.',
       parameters: [
         {
           in: 'path',
@@ -250,6 +272,13 @@ export const adminPaths = {
               properties: {
                 status: { type: 'string', enum: ['ACTIVE', 'SUSPENDED'] },
                 roleId: { type: 'string', format: 'uuid' },
+                warehouseIds: {
+                  type: 'array',
+                  maxItems: 100,
+                  items: { type: 'string', format: 'uuid' },
+                  description:
+                    'Replace warehouse assignments. Required and non-empty when assigning a Manager.',
+                },
               },
             },
           },

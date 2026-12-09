@@ -119,6 +119,7 @@ export const postReceipt: RequestHandler = async (req, res) => {
     req.auth!.userId,
     String(req.params.id),
     req.requestId,
+    req.auth!.permissions,
   );
   success(res, 'Goods receipt posted successfully', receipt);
 };
